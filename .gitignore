@@ -11,3 +11,7 @@ wheels/
 
 # raw store: original downloaded files (never commit)
 raw/
+
+# canonical database (rebuilt from raw/)
+*.duckdb
+*.duckdb.wal

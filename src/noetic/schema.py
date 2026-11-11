@@ -6,6 +6,7 @@ from them. Nothing here may depend on one city's format.
 2.1: shared building blocks — IDs, source links, fixed value lists, and the
 cleaned value types (text, dates) every model uses.
 2.2: Project, ReviewCycle, and coordinate conversion.
+2.3: Finding, SheetRevision.
 """
 
 from __future__ import annotations
@@ -186,3 +187,53 @@ class ReviewCycle(Record):
         if self.started_date and self.completed_date and self.completed_date < self.started_date:
             raise ValueError("completed_date is before started_date")
         return self
+
+
+class SheetRevision(Record):
+    """One version of one plan sheet.
+    Austin: file ~002(1) -> revision 1. San Antonio: a sheet re-uploaded in a new Review Package."""
+
+    id: RecordId
+    project_id: RecordId
+    sheet_number: str             # label on the drawing, e.g. "C3.0"
+    revision: int = Field(ge=0)   # 0 = first submitted version
+    title: Text = None
+    document_type: Text = None    # SA "Site Plan", "Tree Preservation Plan"...
+    cycle_id: RecordId | None = None  # submission/package this version was part of
+    submitted_date: Day = None
+
+    @model_validator(mode="after")
+    def _has_page(self) -> Self:
+        if not any(s.page for s in self.sources):
+            raise ValueError("a sheet revision must point to a page in its source file")
+        return self
+
+
+class Finding(Record):
+    """One reviewer comment. Austin: a numbered item in an MCR. San Antonio: one Issue,
+    Condition or Note record."""
+
+    id: RecordId
+    project_id: RecordId
+    cycle_id: RecordId            # the review round it was written in
+    kind: FindingKind
+    text: str = Field(min_length=1)
+    native_number: Text = None    # e.g. MCR item "FIRE 3", SA issue number
+    citation: Text = None         # code section exactly as the reviewer wrote it
+    sheet_number: Text = None     # sheet the comment refers to, if any
+    plan_revision_id: RecordId | None = None  # the version it was written AGAINST, never a later fix
+    status: FindingStatus = FindingStatus.UNKNOWN
+    applicant_response: Text = None
+    is_synthetic: bool = False    # True for Austin comments translated to another city's rules
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.applicant_response and self.status is FindingStatus.OPEN:
+            raise ValueError("finding has an applicant response but status is open")
+        return self
+
+    @property
+    def is_eval_label(self) -> bool:
+        """Only real Issues are ground truth. Conditions/Notes are not errors;
+        synthetic findings never enter evaluation."""
+        return self.kind is FindingKind.ISSUE and not self.is_synthetic
