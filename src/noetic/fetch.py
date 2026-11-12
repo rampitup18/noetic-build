@@ -10,6 +10,7 @@ User-Agent.
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -63,15 +64,23 @@ class Fetcher:
         self._last_request[host] = self._clock()
 
     def fetch(
-        self, url: str, *, native_id: str | None = None, note: str | None = None
+        self, url: str, *, native_id: str | None = None, note: str | None = None,
+        post_json: dict | None = None,
     ) -> str | None:
-        """Download url into the raw store. Returns sha256, or None on failure."""
+        """Download url into the raw store. Returns sha256, or None on failure.
+        post_json: send a JSON POST instead of a GET (e.g. ASP.NET page methods);
+        the body is recorded in the manifest note."""
+        if post_json is not None:
+            note = f"POST {json.dumps(post_json, sort_keys=True)}" + (f" | {note}" if note else "")
         status: int | None = None
         error = ""
         for attempt in range(1, self.max_attempts + 1):
             self._wait_for_host(url)
             try:
-                resp = self.client.get(url)
+                if post_json is None:
+                    resp = self.client.get(url)
+                else:
+                    resp = self.client.post(url, json=post_json)
             except httpx.HTTPError as e:
                 status, error = None, f"{type(e).__name__}: {e}"
             else:

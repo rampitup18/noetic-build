@@ -56,7 +56,7 @@ def _clean_text(v: object) -> object:
     return v
 
 
-def _clean_date(v: object) -> object:
+def clean_date(v: object) -> object:
     v = _clean_text(v)
     if not isinstance(v, str):
         return v  # None, or already a date
@@ -69,10 +69,13 @@ def _clean_date(v: object) -> object:
 
 
 Text = Annotated[str | None, BeforeValidator(_clean_text)]
-Day = Annotated[date | None, BeforeValidator(_clean_date)]
+Day = Annotated[date | None, BeforeValidator(clean_date)]
 Num = Annotated[float | None, BeforeValidator(_clean_text)]
-Longitude = Annotated[float | None, BeforeValidator(_clean_text), Field(ge=-180, le=180)]
-Latitude = Annotated[float | None, BeforeValidator(_clean_text), Field(ge=-90, le=90)]
+# range applies to the number only, so an explicit None stays valid
+Longitude = Annotated[Annotated[float, Field(ge=-180, le=180)] | None,
+                      BeforeValidator(_clean_text)]
+Latitude = Annotated[Annotated[float, Field(ge=-90, le=90)] | None,
+                     BeforeValidator(_clean_text)]
 
 
 @lru_cache

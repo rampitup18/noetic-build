@@ -153,6 +153,13 @@ def provenance(sha: str, root: Path = DEFAULT_ROOT) -> list[dict]:
     return [e for e in iter_manifest(root) if e["sha256"] == sha]
 
 
+def latest(native_id: str, root: Path = DEFAULT_ROOT) -> str | None:
+    """sha256 of the most recent successful acquisition of native_id."""
+    shas = [e["sha256"] for e in iter_manifest(root)
+            if e.get("native_id") == native_id and e["sha256"]]
+    return shas[-1] if shas else None
+
+
 # ------------------------------------------------------------------ verify
 
 
