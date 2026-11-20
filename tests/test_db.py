@@ -20,6 +20,18 @@ def proj(native="COM-PRJ-APP26-39800001", **kw):
                    submitted_date="2026-01-01", valuation=1200.5, sources=SRC, **kw)
 
 
+def test_new_model_field_added_to_existing_table(tmp_path):
+    c = db.connect(tmp_path / "t.duckdb")
+    c.execute("ALTER TABLE projects DROP COLUMN description")  # a db made before the field
+    c.execute("INSERT INTO projects (id, city, native_id, sources) VALUES "
+              f"('{PID}', 'san_antonio', 'COM-PRJ-APP26-39800001', '[]')")
+    c.close()
+    c = db.connect(tmp_path / "t.duckdb")
+    assert c.execute("SELECT id, description FROM projects").fetchall() == [(PID, None)]
+    db.save(c, [proj(description="Remodel")])
+    assert c.execute("SELECT description FROM projects").fetchall() == [("Remodel",)]
+
+
 def cycle(n, **kw):
     base = dict(id=f"{PID}#Fire#{n}", project_id=PID, discipline="Fire", cycle_number=n,
                 started_date=f"2026-0{n + 2}-01", completed_date=f"2026-0{n + 2}-10",

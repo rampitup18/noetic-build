@@ -6,10 +6,12 @@ from noetic import rawstore
 from noetic.adapters.austin import projects
 
 PR_COLS = ["permit_number", "folderrsn", "sub_type", "work_class", "project_name",
+           "folder_description",
            "status_current", "status_date", "applied_date", "issued_date",
            "total_job_valuation", "total_new_add_footage", "remodel_repair_footage",
            "appraisal_id", "location"]
 SP_COLS = ["permit_number", "folderrsn", "case_type", "sub_type", "work", "case_name", "status",
+           "description_of_work",
            "status_date", "application_start_date", "approval_date", "proposed_bldg_sq_footage",
            "tcad_id", "existing_zoning", "street_number", "street_prefix", "street_direction",
            "street_name", "street_type", "unit_type", "unit", "location"]
@@ -29,6 +31,7 @@ def test_plan_review_rows(tmp_path):
         {"permit_number": "2024-096102 PR", "folderrsn": "13369080",
          "sub_type": "C- 329 Com Structures Other Than Bldg", "work_class": "New",
          "project_name": "9300 S IH 35", "status_current": "Approved",
+         "folder_description": "Install teller machine",
          "status_date": "2026-07-13T16:02:39.000", "applied_date": "2024-07-31T00:00:00.000",
          "issued_date": "2024-09-11T00:00:00.000", "total_job_valuation": "13041",
          "total_new_add_footage": "4025", "remodel_repair_footage": "100",
@@ -48,8 +51,8 @@ def test_plan_review_rows(tmp_path):
     p, dup = sorted(out, key=lambda p: p.native_id, reverse=True)
 
     assert p.id == "austin:2024-096102 PR"
-    assert (p.record_type, p.work_type, p.native_status) == (
-        "C- 329 Com Structures Other Than Bldg", "New", "Approved")
+    assert (p.record_type, p.work_type, p.native_status, p.description) == (
+        "C- 329 Com Structures Other Than Bldg", "New", "Approved", "Install teller machine")
     assert (p.submitted_date, p.issued_date, p.vested_date) == (
         date(2024, 7, 31), date(2024, 9, 11), date(2024, 7, 31))
     assert (p.longitude, p.latitude, p.area_sf, p.valuation) == (

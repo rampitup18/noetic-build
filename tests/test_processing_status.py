@@ -115,8 +115,27 @@ def test_unmapped_status_reported():
     assert unmapped == {"Post Permit Review Required": 1}
 
 
-def test_record_status_from_page():
+def field(label, value):
+    return (f"<div class='MoreDetail_ItemColASI MoreDetail_ItemCol1' style='width:385px'>\n"
+            f"  <span class='ACA_SmLabelBolder font11px'>{label}: </span>\n</div>\n"
+            f"<div class='MoreDetail_ItemColASI MoreDetail_ItemCol2'>\n"
+            f"  <span class='ACA_SmLabel ACA_SmLabel_FontSize'>{value}</span>\n</div>")
+
+
+def test_record_details_from_page():
+    title = '<div class="MoreDetail_ItemTitle MoreDetail_ItemCol1 font12px">{}</div>'
     page = ('<span class="ACA_SmLabel">Record Status:</span>&nbsp;'
-            '<span id="ctl00_lblRecordStatus" class="ACA_SmLabel">Issued</span>')
-    assert ps.record_status(page) == "Issued"
-    assert ps.record_status("<html>no status</html>") is None
+            '<span id="ctl00_lblRecordStatus" class="ACA_SmLabel">Issued</span>'
+            + title.format("COMMERCIAL PERMIT TYPE")
+            + field("Is this project going to be phased?", "Yes")
+            + field("Complete New Building", "Yes") + field("Remodel", "No")
+            + field("Sitework (standalone)", "Yes")
+            + title.format("GENERAL PROJECT INFORMATION")
+            + field("Scope of Work", "New retail &amp; parking\n\n***2024 I-Codes***")
+            + field("Swimming Pool", "Yes"))  # outside the permit type section
+    assert ps.record_details(page) == {
+        "native_status": "Issued",
+        "work_type": "Complete New Building; Sitework (standalone)",
+        "description": "New retail & parking\n\n***2024 I-Codes***"}
+    assert ps.record_details("<html>nothing</html>") == {
+        "native_status": None, "work_type": None, "description": None}

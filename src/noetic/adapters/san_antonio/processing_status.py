@@ -12,7 +12,9 @@ Rounds: an entry after a closing status (Additional Information Required, or
 an approval) opens the next round. Public reviewer comments are kept as
 Findings of kind "note": informational context, never evaluation labels.
 
-The record page gives the Record Status, stored as Project.native_status.
+The record page gives the Record Status (Project.native_status), the permit
+types ticked on the application (Project.work_type) and the Scope of Work
+(Project.description).
 
 Run:  uv run python -m noetic.adapters.san_antonio.processing_status
 """
@@ -147,9 +149,25 @@ def to_records(project_id: str, workflow_sha: str, workflow_html: str
     return cycles, notes, unmapped
 
 
-def record_status(page_html: str) -> str | None:
+# application form fields on the record page: a bold label, then its value
+_FIELD = re.compile(r"ACA_SmLabelBolder font11px'>([^<]*?):\s*</span>\s*</div>\s*"
+                    r"<div class='MoreDetail_ItemColASI MoreDetail_ItemCol2'>\s*"
+                    r"<span class='ACA_SmLabel ACA_SmLabel_FontSize'>(.*?)</span>", re.S)
+_PERMIT_TYPES = re.compile(r">COMMERCIAL PERMIT TYPE</div>(.*?)<div class=\"MoreDetail_ItemTitle",
+                           re.S)
+
+
+def record_details(page_html: str) -> dict:
+    """Record Status, the permit types ticked "Yes" on the application (in page
+    order, SA's own words, "; "-joined) and the Scope of Work."""
     m = _RECORD_STATUS.search(page_html)
-    return _text(m.group(1)) or None if m else None
+    fields = {_text(k): _text(v) for k, v in _FIELD.findall(page_html)}
+    section = _PERMIT_TYPES.search(page_html)
+    ticked = [_text(k) for k, v in _FIELD.findall(section.group(1) if section else "")
+              if _text(v) == "Yes" and "phased" not in k]
+    return {"native_status": (_text(m.group(1)) or None) if m else None,
+            "work_type": "; ".join(ticked) or None,
+            "description": fields.get("Scope of Work") or None}
 
 
 def run(db_path: str | Path = "noetic.duckdb", root: Path = rawstore.DEFAULT_ROOT) -> None:
@@ -175,10 +193,9 @@ def run(db_path: str | Path = "noetic.duckdb", root: Path = rawstore.DEFAULT_ROO
         db.save(con, notes)
 
         page_sha = rawstore.latest(record_native_id(p.native_id), root)
-        status = record_status(rawstore.open_raw(page_sha, root).decode("utf-8", "replace"))
-        if status:
-            db.save(con, [p.model_copy(update={
-                "native_status": status,
+        details = record_details(rawstore.open_raw(page_sha, root).decode("utf-8", "replace"))
+        if any(details.values()):
+            db.save(con, [Project(**p.model_dump() | details | {
                 "sources": p.sources + [SourceRef(sha256=page_sha)]
                            if all(s.sha256 != page_sha for s in p.sources) else p.sources,
             })])
