@@ -65,22 +65,28 @@ class Fetcher:
 
     def fetch(
         self, url: str, *, native_id: str | None = None, note: str | None = None,
-        post_json: dict | None = None,
+        post_json: dict | None = None, post_form: dict | None = None,
+        headers: dict | None = None,
     ) -> str | None:
         """Download url into the raw store. Returns sha256, or None on failure.
-        post_json: send a JSON POST instead of a GET (e.g. ASP.NET page methods);
-        the body is recorded in the manifest note."""
+        post_json: send a JSON POST (e.g. ASP.NET page methods); body recorded in the note.
+        post_form: send a form POST (e.g. ASP.NET postbacks). Only the field names are
+        recorded: form bodies carry large page state."""
         if post_json is not None:
             note = f"POST {json.dumps(post_json, sort_keys=True)}" + (f" | {note}" if note else "")
+        elif post_form is not None:
+            note = f"POST form fields={sorted(post_form)}" + (f" | {note}" if note else "")
         status: int | None = None
         error = ""
         for attempt in range(1, self.max_attempts + 1):
             self._wait_for_host(url)
             try:
-                if post_json is None:
-                    resp = self.client.get(url)
+                if post_json is not None:
+                    resp = self.client.post(url, json=post_json, headers=headers)
+                elif post_form is not None:
+                    resp = self.client.post(url, data=post_form, headers=headers)
                 else:
-                    resp = self.client.post(url, json=post_json)
+                    resp = self.client.get(url, headers=headers)
             except httpx.HTTPError as e:
                 status, error = None, f"{type(e).__name__}: {e}"
             else:

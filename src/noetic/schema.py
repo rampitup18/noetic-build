@@ -139,7 +139,7 @@ class ReviewOutcome(StrEnum):
 
 
 class Project(Record):
-    """One case / permit application. Austin: one Site Plan Case row.
+    """One case / permit application. Austin: one Plan Review or Site Plan case.
     San Antonio: one Accela record (e.g. Commercial Project Application)."""
 
     id: RecordId
@@ -147,7 +147,8 @@ class Project(Record):
     native_id: str
     record_type: Text = None      # SA "PERMIT TYPE"; Austin SUB_TYPE
     name: Text = None
-    work_type: Text = None
+    work_type: Text = None        # city's own words; SA applications: the ticked permit types
+    description: Text = None      # scope of work; SA "Scope of Work", Austin folder description
     address: Text = None
     longitude: Longitude = None   # WGS84 only; convert projected coords with to_lonlat()
     latitude: Latitude = None

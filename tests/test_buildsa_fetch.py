@@ -57,6 +57,49 @@ def test_record_and_workflow_stored(tmp_path):
     assert rawstore.verify(tmp_path).ok
 
 
+MULTI = "COM-PRJ-APP26-39801651"
+RESULTS = (
+    '<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="abc&amp;123" />'
+    '<a id="x" href="javascript:__doPostBack(&#39;ctl00$CapView$gdvPermitList$ctl03'
+    '$lnkPermitNumber&#39;,&#39;&#39;)">RES-RBP-APP26-35503231</a>'
+    '<a id="y" href="javascript:__doPostBack(&#39;ctl00$CapView$gdvPermitList$ctl04'
+    f'$lnkPermitNumber&#39;,&#39;&#39;)">{MULTI}</a>').encode()
+
+
+def multi_result_accela(calls):
+    def handler(req: httpx.Request):
+        calls.append((req.method, req.url.path))
+        if req.url.path.endswith("GlobalSearchResults.aspx") and req.method == "GET":
+            return httpx.Response(200, content=RESULTS)
+        if req.url.path.endswith("GlobalSearchResults.aspx") and req.method == "POST":
+            form = dict(httpx.QueryParams(req.content.decode()))
+            if not (req.headers.get("referer") and req.headers.get("origin")):
+                return httpx.Response(200, content=b"request forgery check failed")
+            assert form["__VIEWSTATE"] == "abc&123"  # page state sent back unescaped
+            assert form["__EVENTTARGET"].endswith("ctl04$lnkPermitNumber")  # the exact row
+            return httpx.Response(302, headers={"location": "/COSA/Cap/CapDetail.aspx?capID1=X"})
+        if req.url.path.endswith("CapDetail.aspx"):
+            return httpx.Response(200, content=DETAIL.replace(PERMIT.encode(), MULTI.encode()))
+        if req.url.path.endswith("GetProcessingData"):
+            return httpx.Response(200, json={"d": "<div>Technical Review - Fire</div>"})
+        return httpx.Response(404)
+    return handler
+
+
+def test_multiple_matches_open_exact_record_by_postback(tmp_path):
+    calls = []
+    f = Fetcher(source="buildsa", city="san_antonio", root=tmp_path, sleep=lambda s: None,
+                client=httpx.Client(transport=httpx.MockTransport(multi_result_accela(calls)),
+                                    follow_redirects=True))
+    r = buildsa.fetch_record(f, MULTI)
+    assert r["result"] == "ok"
+    assert [c[0] for c in calls] == ["GET", "POST", "GET", "POST"]
+    # latest stored page for the record is the detail page, not the results list
+    assert b"tab-processing_status" in rawstore.open_raw(
+        rawstore.latest(buildsa.record_native_id(MULTI), tmp_path), tmp_path)
+    assert rawstore.verify(tmp_path).ok
+
+
 def test_missing_record_never_calls_workflow(tmp_path):
     # the page method answers for the LAST record in the session, so calling it
     # after a failed lookup would store another record's history under this permit

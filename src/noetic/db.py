@@ -60,6 +60,8 @@ def connect(path: str | Path = "noetic.duckdb") -> duckdb.DuckDBPyConnection:
                 + (" PRIMARY KEY" if n == "id" else "")
                 for n, f in model.model_fields.items()]
         con.execute(f"CREATE TABLE IF NOT EXISTS {table} ({', '.join(cols)})")
+        for col in cols:  # fields added to a model later become new, empty columns
+            con.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col}")
     return con
 
 
