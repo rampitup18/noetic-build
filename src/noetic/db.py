@@ -19,13 +19,14 @@ from typing import Annotated, Union, get_args, get_origin
 import duckdb
 from pydantic import BaseModel
 
-from noetic.schema import Finding, Project, ReviewCycle, SheetRevision
+from noetic.schema import Finding, Project, Regulation, ReviewCycle, SheetRevision
 
 TABLES: dict[type[BaseModel], str] = {
     Project: "projects",
     ReviewCycle: "review_cycles",
     SheetRevision: "sheet_revisions",
     Finding: "findings",
+    Regulation: "regulations",
 }
 
 _SQL_TYPES = {str: "VARCHAR", int: "INTEGER", float: "DOUBLE", bool: "BOOLEAN",

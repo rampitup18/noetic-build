@@ -62,7 +62,8 @@ def full_project(con):
 
 def test_tables_created(con):
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
-    assert tables == {"projects", "review_cycles", "sheet_revisions", "findings"}
+    assert tables == {"projects", "review_cycles", "sheet_revisions", "findings",
+                      "regulations"}
     types = dict(con.execute("SELECT column_name, data_type FROM information_schema.columns "
                              "WHERE table_name = 'projects'").fetchall())
     assert types["submitted_date"] == "DATE" and types["valuation"] == "DOUBLE"

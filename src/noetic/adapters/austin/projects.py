@@ -62,8 +62,10 @@ def _plan_review(r: dict) -> dict:
 def _site_plan(r: dict) -> dict:
     street = " ".join(r[c] for c in ("street_number", "street_prefix", "street_direction",
                                       "street_name", "street_type", "unit_type", "unit") if r[c])
+    zip_code = f"TX {r['zip_code']}" if r["zip_code"] else ""
+    address = ", ".join(x for x in (street, r["city"], zip_code) if x) if street else None
     return dict(record_type=r["sub_type"] or r["case_type"], name=r["case_name"],
-                work_type=r["work"], description=r["description_of_work"], address=street, submitted=r["application_start_date"],
+                work_type=r["work"], description=r["description_of_work"], address=address, submitted=r["application_start_date"],
                 issued=r["approval_date"], native_status=r["status"],
                 area_sf=r["proposed_bldg_sq_footage"], parcel=r["tcad_id"],
                 zoning=r["existing_zoning"])
@@ -85,7 +87,7 @@ def _to_project(number: str, group: list[tuple[str, int, dict]], mapper,
                 warn: list[str]) -> Project:
     if len(group) > 1:
         warn.append("merged_duplicate_number")
-    _, _, main = max(group, key=lambda g: (g[2]["status_date"], int(g[2]["folderrsn"])))
+    _, _, main = max(group, key=lambda g: (g[2]["status_date"], int(g[2]["folderrsn"] or 0)))
     f = mapper(main)
     lon, lat, w = _lonlat(main["location"])
     if w:

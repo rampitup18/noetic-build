@@ -14,7 +14,7 @@ SP_COLS = ["permit_number", "folderrsn", "case_type", "sub_type", "work", "case_
            "description_of_work",
            "status_date", "application_start_date", "approval_date", "proposed_bldg_sq_footage",
            "tcad_id", "existing_zoning", "street_number", "street_prefix", "street_direction",
-           "street_name", "street_type", "unit_type", "unit", "location"]
+           "street_name", "street_type", "unit_type", "unit", "city", "zip_code", "location"]
 
 
 def put_page(root, dsid, offset, cols, rows):
@@ -74,11 +74,12 @@ def test_site_plan_rows(tmp_path):
          "approval_date": "2024-01-10T11:35:42.000",  # before the application: dropped
          "existing_zoning": "LI-NP", "street_number": "1715", "street_prefix": "W",
          "street_name": "CESAR CHAVEZ", "street_type": "ST", "tcad_id": "0107050105",
+         "city": "AUSTIN", "zip_code": "78703",
          "location": "POINT (-97.76744978 30.27384662)"},
     ])
     [p], errors, warn = projects.parse("site_plan_cases", tmp_path)
     assert errors == []
     assert p.record_type == "Site Plan"  # empty sub_type falls back to case_type
-    assert p.address == "1715 W CESAR CHAVEZ ST"
+    assert p.address == "1715 W CESAR CHAVEZ ST, AUSTIN, TX 78703"
     assert (p.zoning, p.parcel) == ("LI-NP", "0107050105")
     assert p.issued_date is None and warn == {"issued_before_submitted": 1}

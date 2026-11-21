@@ -15,3 +15,6 @@ raw/
 # canonical database (rebuilt from raw/)
 *.duckdb
 *.duckdb.wal
+
+# exports and case lists (rebuilt from the database)
+out/

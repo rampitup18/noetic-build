@@ -241,3 +241,28 @@ class Finding(Record):
         """Only real Issues are ground truth. Conditions/Notes are not errors;
         synthetic findings never enter evaluation."""
         return self.kind is FindingKind.ISSUE and not self.is_synthetic
+
+
+def regulation_id(city: str, code: str, edition: str | None, section: str | None) -> str:
+    """e.g. "san_antonio:IBC 2024 1006.2.1"; code-level records have no section."""
+    return make_id(city, " ".join(x for x in (code, edition, section) if x))
+
+
+class Regulation(Record):
+    """A code a city enforces (section empty), or one section of it that is cited.
+    Numbers, titles and editions only: model-code text (ICC, NFPA) is copyrighted
+    and never stored. edition is None when no stored source states it."""
+
+    id: RecordId
+    city: str
+    code: str                     # "IBC", "UPC", "NEC", "UDC", "LDC", "SA Information Bulletin"
+    edition: Text = None          # "2024"; None = not stated by any stored source
+    section: Text = None          # "1006.2.1", "35-523"
+    title: Text = None
+    note: Text = None             # e.g. effective dates, conflicting evidence
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.id != regulation_id(self.city, self.code, self.edition, self.section):
+            raise ValueError(f"id {self.id!r} does not match city + code + edition + section")
+        return self
